@@ -1,89 +1,84 @@
-import { useEffect, useState } from "react";
-import {
-  MapContainer,
-  Marker,
-  Popup,
-  TileLayer,
-} from "react-leaflet";
+
+import { useEffect, useMemo, useState } from "react";
 
 import "leaflet/dist/leaflet.css";
 import "./index.css";
 
 import type { Measurement } from "./types/Measurement";
 import { getMeasurements } from "./services/api";
+import { groupMeasurements } from "./utils/groupMeasurements";
+
+import Header from "./components/Header";
+import MapView from "./components/MapView";
+import MeasurementList from "./components/MeasurementList";
+import StatusBar from "./components/StatusBar";
 
 function App() {
-  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [measurements, setMeasurements] =
+    useState<Measurement[]>([]);
+
+  const [names, setNames] =
+    useState<Record<string, string>>({});
+
+  const [selectedPoint, setSelectedPoint] =
+    useState<string | null>(null);
+
   const [loading, setLoading] = useState(true);
+
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     getMeasurements()
-      .then((data) => {
-        setMeasurements(data);
+      .then(setMeasurements)
+      .catch((err) => {
+        console.error(err);
+        setError(true);
       })
-      .catch((error) => {
-        console.error("Ошибка загрузки измерений:", error);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+      .finally(() => setLoading(false));
   }, []);
 
-  const defaultPosition: [number, number] = [
-    48.4647,
-    35.0462,
-  ];
+  const points = useMemo(
+    () => groupMeasurements(measurements, names),
+    [measurements, names]
+  );
+
+  const renamePoint = (key: string, name: string) => {
+    setNames((previous) => ({
+      ...previous,
+      [key]: name,
+    }));
+  };
+
+  const selected = points.find(
+    (point) => point.key === selectedPoint
+  ) ?? null;
 
   return (
-    <div style={{ width: "100vw", height: "100vh" }}>
-      {loading && <div>Загрузка...</div>}
+    <div className="app">
+      <Header />
 
-      <MapContainer
-        center={defaultPosition}
-        zoom={13}
-        style={{ width: "100%", height: "100%" }}
-      >
-        <TileLayer
-          attribution='&copy; OpenStreetMap contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+      <main className="main">
+        <MapView
+          points={points}
+          selectedPoint={selectedPoint}
+          onSelectPoint={setSelectedPoint}
         />
 
-        {measurements.map((measurement) => (
-          <Marker
-            key={measurement.id}
-            position={[
-              measurement.latitude,
-              measurement.longitude,
-            ]}
-          >
-            <Popup>
-              <b>Измерение #{measurement.id}</b>
+        <MeasurementList
+          points={points}
+          selectedPoint={selectedPoint}
+          onSelectPoint={setSelectedPoint}
+          onRenamePoint={renamePoint}
+          loading={loading}
+          error={error}
+        />
+      </main>
 
-              <br />
-
-              🌡 Температура:{" "}
-              {measurement.temperature} °C
-
-              <br />
-
-              💧 Влажность:{" "}
-              {measurement.humidity} %
-
-              <br />
-
-              📍 {measurement.latitude},{" "}
-              {measurement.longitude}
-
-              <br />
-
-              🕐{" "}
-              {new Date(
-                measurement.createdAt
-              ).toLocaleString()}
-            </Popup>
-          </Marker>
-        ))}
-      </MapContainer>
+      <StatusBar
+        measurements={measurements}
+        selected={selected}
+        pointsCount={points.length}
+      />
     </div>
   );
 }
