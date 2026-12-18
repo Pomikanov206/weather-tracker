@@ -34,3 +34,86 @@ function App() {
     }
 
     setLoading(true);
+    setError(false);
+
+    getMeasurements()
+      .then(setMeasurements)
+      .catch((err) => {
+        console.error(err);
+        setError(true);
+      })
+      .finally(() => setLoading(false));
+  }, [isAuthenticated]);
+
+  const points = useMemo(
+    () => groupMeasurements(measurements, names),
+    [measurements, names]
+  );
+
+  const renamePoint = (key: string, name: string) => {
+    setNames((previous) => ({
+      ...previous,
+      [key]: name,
+    }));
+  };
+
+  const selected =
+    points.find((point) => point.key === selectedPoint) ?? null;
+
+  const handleLogin = () => {
+    localStorage.setItem("weatherTrackerAuthenticated", "true");
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("weatherTrackerAuthenticated");
+    setIsAuthenticated(false);
+    setMeasurements([]);
+    setNames({});
+    setSelectedPoint(null);
+  };
+
+  if (!isAuthenticated) {
+    return <Login onLogin={handleLogin} />;
+  }
+
+  return (
+    <div className="app">
+      <div className="app-topbar">
+        <Header />
+        <button
+          type="button"
+          className="auth-logout-button"
+          onClick={handleLogout}
+        >
+          Вийти
+        </button>
+      </div>
+
+      <main className="main">
+        <MapView
+          points={points}
+          selectedPoint={selectedPoint}
+          onSelectPoint={setSelectedPoint}
+        />
+
+        <MeasurementList
+          points={points}
+          selectedPoint={selectedPoint}
+          onSelectPoint={setSelectedPoint}
+          onRenamePoint={renamePoint}
+          loading={loading}
+          error={error}
+        />
+      </main>
+
+      <StatusBar
+        measurements={measurements}
+        selected={selected}
+        pointsCount={points.length}
+      />
+    </div>
+  );
+}
+
+export default App;
