@@ -1,3 +1,4 @@
+
 package com.example.weather_tracker_backend.service;
 
 import com.example.weather_tracker_backend.model.Measurement;
@@ -25,10 +26,18 @@ public class MeasurementService {
                 .orElse(null);
     }
 
+    // Звичайне додавання вимірювання через API
     public Measurement add(Measurement measurement) {
+        return add(measurement, LocalDateTime.now());
+    }
 
+    // Додавання вимірювання із заданою датою та часом
+    public Measurement add(
+            Measurement measurement,
+            LocalDateTime createdAt
+    ) {
         measurement.setId(nextId++);
-        measurement.setCreatedAt(LocalDateTime.now());
+        measurement.setCreatedAt(createdAt);
 
         measurements.add(measurement);
 
